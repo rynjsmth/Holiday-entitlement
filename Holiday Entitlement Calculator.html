@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Holiday Entitlement Calculator</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --card: rgba(255,255,255,.95);
+      --text: #111827;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --highlight: #eff6ff;
+      --shadow: 0 20px 50px rgba(15, 23, 42, 0.18);
+      --radius: 20px;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --error-text: #991b1b;
+      --success-bg: #ecfdf5;
+      --success-border: #a7f3d0;
+      --success-text: #065f46;
+    }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(37,99,235,.3), transparent 25%),
+        linear-gradient(135deg, #0f172a, #1e293b 55%, #111827);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .app-shell { max-width: 1240px; margin: 0 auto; padding: 24px 16px 40px; }
+    .hero { display:flex; justify-content:space-between; gap:24px; align-items:flex-start; margin-bottom:24px; color:#fff; }
+    .eyebrow { margin:0 0 8px; text-transform:uppercase; letter-spacing:.12em; font-size:.78rem; opacity:.8; }
+    .hero h1 { margin:0 0 12px; font-size:clamp(2rem, 5vw, 3.2rem); line-height:1.05; }
+    .hero-copy { margin:0; max-width:760px; color:rgba(255,255,255,.82); }
+    .hero-badge { background:rgba(255,255,255,.12); color:#fff; border:1px solid rgba(255,255,255,.18); border-radius:999px; padding:10px 16px; font-weight:700; }
+    .grid { display:grid; grid-template-columns:420px 1fr; gap:24px; }
+    .card { background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow); padding:24px; }
+    .card h2, .card h3 { margin-top:0; }
+    .form-grid { display:grid; gap:16px; }
+    label { display:grid; gap:8px; font-weight:600; color:#1f2937; }
+    input, select, textarea, button { font:inherit; }
+    input[type="date"], input[type="number"], select, textarea {
+      width:100%; border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:#fff; color:var(--text);
+    }
+    .field-group { margin:0; padding:14px; border:1px solid var(--line); border-radius:16px; display:grid; gap:14px; }
+    .field-group legend { padding:0 6px; font-weight:700; }
+    .segmented-control {
+      display:inline-grid; grid-template-columns:1fr 1fr; gap:4px; background:#e5e7eb;
+      border-radius:14px; padding:4px; width:min(100%, 240px);
+    }
+    .segmented-control input[type="radio"] { position:absolute; opacity:0; pointer-events:none; }
+    .segmented-control label {
+      margin:0; display:block; text-align:center; padding:10px 16px; border-radius:10px; cursor:pointer; font-weight:700; user-select:none;
+    }
+    .segmented-control input[type="radio"]:checked + label { background:var(--primary); color:#fff; }
+    .checkbox { grid-template-columns:auto 1fr; align-items:center; gap:12px; font-weight:500; }
+    .checkbox input { width:18px; height:18px; }
+    .message-box { border-radius:12px; padding:12px 14px; font-weight:600; border:1px solid transparent; }
+    .message-box.error { border-color:var(--error-border); background:var(--error-bg); color:var(--error-text); }
+    .message-box.success { border-color:var(--success-border); background:var(--success-bg); color:var(--success-text); }
+    .hidden { display:none !important; }
+    .actions { display:flex; gap:12px; flex-wrap:wrap; }
+    button {
+      border:0; border-radius:12px; padding:12px 16px; font-weight:700; cursor:pointer; background:var(--primary); color:#fff;
+    }
+    button.secondary { background:#e5e7eb; color:#111827; }
+    .empty-state {
+      display:grid; place-items:center; min-height:240px; border:1px dashed #cbd5e1; border-radius:16px;
+      color:var(--muted); text-align:center; padding:24px; background:#f8fafc;
+    }
+    .result-summary { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; margin-bottom:24px; }
+    .metric { background:#f8fafc; border:1px solid #e2e8f0; border-radius:16px; padding:16px; }
+    .metric.highlight { background:var(--highlight); border-color:#bfdbfe; }
+    .metric-label { display:block; color:var(--muted); font-size:.9rem; margin-bottom:8px; }
+    .metric strong { font-size:1.3rem; }
+    .stack { display:grid; gap:24px; }
+    .breakdown-list { margin:0; padding-left:20px; color:#1f2937; }
+    .breakdown-list li + li { margin-top:10px; }
+    textarea { resize:vertical; min-height:220px; line-height:1.5; background:#fcfcfd; }
+    .small { margin-top:12px; }
+    @media (max-width: 960px) {
+      .grid, .result-summary { grid-template-columns:1fr; }
+      .hero { flex-direction:column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Payroll support tool</p>
+        <h1>Holiday Entitlement Calculator</h1>
+        <p class="hero-copy">Single-file version for better compatibility on iPhone and local file previews.</p>
+      </div>
+      <div class="hero-badge">v6</div>
+    </header>
+
+    <main class="grid">
+      <section class="card">
+        <h2>Inputs</h2>
+
+        <div class="form-grid">
+          <label>
+            Holiday year start
+            <input type="date" id="holidayYearStart" />
+          </label>
+
+          <label>
+            Holiday year end
+            <input type="date" id="holidayYearEnd" />
+          </label>
+
+          <fieldset class="field-group">
+            <legend>Entitlement unit</legend>
+            <div class="segmented-control">
+              <input type="radio" name="entitlementUnit" id="unitDays" value="days" checked />
+              <label for="unitDays">Days</label>
+
+              <input type="radio" name="entitlementUnit" id="unitHours" value="hours" />
+              <label for="unitHours">Hours</label>
+            </div>
+          </fieldset>
+
+          <label>
+            Full year entitlement
+            <input type="number" id="fullEntitlement" min="0" step="0.01" placeholder="e.g. 28 or 210" />
+          </label>
+
+          <fieldset class="field-group">
+            <legend>Employment position in this holiday year</legend>
+
+            <label class="checkbox">
+              <input type="checkbox" id="startedInYear" />
+              <span>Employment started during this holiday year</span>
+            </label>
+
+            <div id="employmentStartWrap" class="hidden">
+              <label>
+                Employment start date
+                <input type="date" id="employmentStart" />
+              </label>
+            </div>
+
+            <label class="checkbox">
+              <input type="checkbox" id="endedInYear" />
+              <span>Employment ended during this holiday year</span>
+            </label>
+
+            <div id="employmentEndWrap" class="hidden">
+              <label>
+                Employment end date
+                <input type="date" id="employmentEnd" />
+              </label>
+            </div>
+          </fieldset>
+
+          <label>
+            Calculation method
+            <select id="calculationMethod">
+              <option value="calendar-days">Calendar days in holiday year</option>
+              <option value="months">Completed months method</option>
+              <option value="days365">365-day pro-rata method</option>
+            </select>
+          </label>
+
+          <label class="checkbox">
+            <input type="checkbox" id="includeBankHolidays" />
+            <span>Entitlement includes bank holidays</span>
+          </label>
+
+          <div id="messageBox" class="message-box hidden"></div>
+
+          <div class="actions">
+            <button type="button" id="calculateBtn">Calculate entitlement</button>
+            <button type="button" id="resetBtn" class="secondary">Reset</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Results</h2>
+
+        <div id="resultPlaceholder" class="empty-state">
+          Enter the dates and entitlement values, then click calculate.
+        </div>
+
+        <div id="resultPanel" class="hidden">
+          <div class="result-summary">
+            <div class="metric">
+              <span class="metric-label">Eligible period</span>
+              <strong id="eligiblePeriod">-</strong>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Full year entitlement</span>
+              <strong id="fullYearDisplay">-</strong>
+            </div>
+            <div class="metric highlight">
+              <span class="metric-label">Calculated entitlement</span>
+              <strong id="calculatedEntitlement">-</strong>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div>
+              <h3>Breakdown</h3>
+              <ul id="breakdownList" class="breakdown-list"></ul>
+            </div>
+
+            <div>
+              <h3>Email explainer</h3>
+              <textarea id="emailExplainer" rows="12" readonly></textarea>
+              <div class="actions small">
+                <button type="button" id="copyBtn" class="secondary">Copy explainer</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+
+    const calculateBtn = el('calculateBtn');
+    const resetBtn = el('resetBtn');
+    const copyBtn = el('copyBtn');
+    const startedInYear = el('startedInYear');
+    const endedInYear = el('endedInYear');
+    const employmentStartWrap = el('employmentStartWrap');
+    const employmentEndWrap = el('employmentEndWrap');
+    const employmentStartInput = el('employmentStart');
+    const employmentEndInput = el('employmentEnd');
+    const messageBox = el('messageBox');
+
+    const resultPlaceholder = el('resultPlaceholder');
+    const resultPanel = el('resultPanel');
+    const eligiblePeriod = el('eligiblePeriod');
+    const fullYearDisplay = el('fullYearDisplay');
+    const calculatedEntitlement = el('calculatedEntitlement');
+    const breakdownList = el('breakdownList');
+    const emailExplainer = el('emailExplainer');
+
+    function parseDate(value) {
+      return new Date(value + 'T00:00:00');
+    }
+
+    function formatDate(date) {
+      return new Intl.DateTimeFormat('en-GB', {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric'
+      }).format(date);
+    }
+
+    function formatNumber(value) {
+      return Number(value).toFixed(2).replace(/\.00$/, '');
+    }
+
+    function daysInclusive(start, end) {
+      const msPerDay = 1000 * 60 * 60 * 24;
+      return Math.floor((end - start) / msPerDay) + 1;
+    }
+
+    function addMonths(date, months) {
+      const d = new Date(date.getTime());
+      d.setMonth(d.getMonth() + months);
+      return d;
+    }
+
+    function calculateCompletedMonths(start, end) {
+      let count = 0;
+      let cursor = new Date(start.getTime());
+
+      while (true) {
+        const next = addMonths(cursor, 1);
+        if (next <= end || next.toDateString() === end.toDateString()) {
+          count++;
+          cursor = next;
+        } else {
+          break;
+        }
+      }
+      return count;
+    }
+
+    function unitLabel(unit) {
+      return unit === 'hours' ? 'hours' : 'days';
+    }
+
+    function getSelectedUnit() {
+      const selected = document.querySelector('input[name="entitlementUnit"]:checked');
+      return selected ? selected.value : 'days';
+    }
+
+    function showMessage(text, type) {
+      messageBox.textContent = text;
+      messageBox.className = 'message-box ' + type;
+    }
+
+    function clearMessage() {
+      messageBox.textContent = '';
+      messageBox.className = 'message-box hidden';
+    }
+
+    function toggleEmploymentFields() {
+      employmentStartWrap.classList.toggle('hidden', !startedInYear.checked);
+      employmentEndWrap.classList.toggle('hidden', !endedInYear.checked);
+
+      if (!startedInYear.checked) employmentStartInput.value = '';
+      if (!endedInYear.checked) employmentEndInput.value = '';
+    }
+
+    function buildExplanation(data) {
+      const bankHolidayText = data.includeBankHolidays
+        ? 'The full year entitlement entered is treated as inclusive of any bank holidays where relevant.'
+        : 'The full year entitlement entered is treated as excluding any separate bank holiday treatment.';
+
+      return `Hi,
+
+Based on the details provided, the holiday entitlement has been calculated using the ${data.methodLabel}.
+
+Holiday year:
+- Start date: ${formatDate(data.holidayYearStart)}
+- End date: ${formatDate(data.holidayYearEnd)}
+
+Relevant employment position in that holiday year:
+- Eligible period used for the calculation: ${formatDate(data.eligibleStart)} to ${formatDate(data.eligibleEnd)}
+
+Full year entitlement:
+- ${formatNumber(data.fullEntitlement)} ${unitLabel(data.unit)}
+
+Calculation summary:
+${data.breakdown.map(item => `- ${item}`).join('\n')}
+
+Calculated holiday entitlement:
+- ${formatNumber(data.entitlement)} ${unitLabel(data.unit)}
+
+${bankHolidayText}
+
+Please note this is a calculator-style explanation based on the dates and method selected. Any organisation-specific rules, rounding conventions or contractual terms should also be checked before final confirmation.
+
+Kind regards`;
+    }
+
+    function calculateEntitlement(input) {
+      const eligibleStart = input.startedDuringYear ? input.employmentStart : input.holidayYearStart;
+      const eligibleEnd = input.endedDuringYear ? input.employmentEnd : input.holidayYearEnd;
+
+      if (eligibleStart > eligibleEnd) {
+        throw new Error('The relevant employment period cannot start after it ends.');
+      }
+
+      const holidayYearDays = daysInclusive(input.holidayYearStart, input.holidayYearEnd);
+      const eligibleDays = daysInclusive(eligibleStart, eligibleEnd);
+
+      let entitlement = 0;
+      let methodLabel = '';
+      const breakdown = [];
+
+      breakdown.push(
+        input.startedDuringYear
+          ? `The employee started during the holiday year on ${formatDate(input.employmentStart)}.`
+          : 'The employee did not start during this holiday year, so the holiday year start date has been used as the effective start date.'
+      );
+
+      breakdown.push(
+        input.endedDuringYear
+          ? `The employee ended during the holiday year on ${formatDate(input.employmentEnd)}.`
+          : 'The employee did not end during this holiday year, so the holiday year end date has been used as the effective end date.'
+      );
+
+      if (input.method === 'calendar-days') {
+        methodLabel = 'calendar days in the holiday year method';
+        entitlement = (eligibleDays / holidayYearDays) * input.fullEntitlement;
+        breakdown.push(`The holiday year contains ${holidayYearDays} calendar days.`);
+        breakdown.push(`The employee is in scope for ${eligibleDays} calendar days within that holiday year.`);
+        breakdown.push(`${eligibleDays} ÷ ${holidayYearDays} = ${(eligibleDays / holidayYearDays).toFixed(6)}.`);
+        breakdown.push(`${(eligibleDays / holidayYearDays).toFixed(6)} × ${formatNumber(input.fullEntitlement)} ${unitLabel(input.unit)} = ${entitlement.toFixed(4)} ${unitLabel(input.unit)} before rounding.`);
+      } else if (input.method === 'months') {
+        methodLabel = 'completed months method';
+        const completedMonths = calculateCompletedMonths(eligibleStart, eligibleEnd);
+        entitlement = (completedMonths / 12) * input.fullEntitlement;
+        breakdown.push(`The employee completed ${completedMonths} full months in the relevant holiday year period.`);
+        breakdown.push(`${completedMonths} ÷ 12 = ${(completedMonths / 12).toFixed(6)}.`);
+        breakdown.push(`${(completedMonths / 12).toFixed(6)} × ${formatNumber(input.fullEntitlement)} ${unitLabel(input.unit)} = ${entitlement.toFixed(4)} ${unitLabel(input.unit)} before rounding.`);
+        breakdown.push('This method ignores any partial month at the start or end of the relevant period.');
+      } else {
+        methodLabel = '365-day pro-rata method';
+        entitlement = (eligibleDays / 365) * input.fullEntitlement;
+        breakdown.push(`The employee is in scope for ${eligibleDays} calendar days.`);
+        breakdown.push(`${eligibleDays} ÷ 365 = ${(eligibleDays / 365).toFixed(6)}.`);
+        breakdown.push(`${(eligibleDays / 365).toFixed(6)} × ${formatNumber(input.fullEntitlement)} ${unitLabel(input.unit)} = ${entitlement.toFixed(4)} ${unitLabel(input.unit)} before rounding.`);
+        breakdown.push('This method always uses 365 as the annual divisor, regardless of leap year or holiday year length.');
+      }
+
+      const rounded = Math.round(entitlement * 100) / 100;
+      breakdown.push(`Rounded to 2 decimal places = ${formatNumber(rounded)} ${unitLabel(input.unit)}.`);
+
+      return {
+        entitlement: rounded,
+        breakdown,
+        eligibleStart,
+        eligibleEnd,
+        holidayYearStart: input.holidayYearStart,
+        holidayYearEnd: input.holidayYearEnd,
+        fullEntitlement: input.fullEntitlement,
+        methodLabel,
+        unit: input.unit
+      };
+    }
+
+    function renderResult(result) {
+      eligiblePeriod.textContent = `${formatDate(result.eligibleStart)} to ${formatDate(result.eligibleEnd)}`;
+      fullYearDisplay.textContent = `${formatNumber(result.fullEntitlement)} ${unitLabel(result.unit)}`;
+      calculatedEntitlement.textContent = `${formatNumber(result.entitlement)} ${unitLabel(result.unit)}`;
+
+      breakdownList.innerHTML = '';
+      result.breakdown.forEach((item) => {
+        const li = document.createElement('li');
+        li.textContent = item;
+        breakdownList.appendChild(li);
+      });
+
+      emailExplainer.value = buildExplanation(result);
+      resultPlaceholder.classList.add('hidden');
+      resultPanel.classList.remove('hidden');
+    }
+
+    function runCalculation() {
+      clearMessage();
+      try {
+        const holidayYearStartValue = el('holidayYearStart').value;
+        const holidayYearEndValue = el('holidayYearEnd').value;
+        const fullEntitlementValue = el('fullEntitlement').value;
+        const unit = getSelectedUnit();
+        const method = el('calculationMethod').value;
+        const includeBankHolidays = el('includeBankHolidays').checked;
+        const startedDuringYear = startedInYear.checked;
+        const endedDuringYear = endedInYear.checked;
+
+        if (!holidayYearStartValue) throw new Error('Enter a holiday year start date.');
+        if (!holidayYearEndValue) throw new Error('Enter a holiday year end date.');
+        if (fullEntitlementValue === '') throw new Error(`Enter the full year entitlement in ${unitLabel(unit)}.`);
+        if (startedDuringYear && !employmentStartInput.value) throw new Error('Enter an employment start date or untick the starter option.');
+        if (endedDuringYear && !employmentEndInput.value) throw new Error('Enter an employment end date or untick the leaver option.');
+
+        const holidayYearStart = parseDate(holidayYearStartValue);
+        const holidayYearEnd = parseDate(holidayYearEndValue);
+        const employmentStart = startedDuringYear ? parseDate(employmentStartInput.value) : null;
+        const employmentEnd = endedDuringYear ? parseDate(employmentEndInput.value) : null;
+        const fullEntitlement = Number(fullEntitlementValue);
+
+        if (holidayYearStart > holidayYearEnd) throw new Error('Holiday year start date must be before the holiday year end date.');
+        if (startedDuringYear && employmentStart < holidayYearStart) throw new Error('Starter date must be on or after the holiday year start date.');
+        if (endedDuringYear && employmentEnd > holidayYearEnd) throw new Error('Leaver date must be on or before the holiday year end date.');
+        if (startedDuringYear && endedDuringYear && employmentStart > employmentEnd) throw new Error('Employment start date must be before the employment end date.');
+        if (!(fullEntitlement > 0)) throw new Error('Full year entitlement must be greater than 0.');
+
+        const result = calculateEntitlement({
+          holidayYearStart,
+          holidayYearEnd,
+          employmentStart,
+          employmentEnd,
+          fullEntitlement,
+          method,
+          unit,
+          startedDuringYear,
+          endedDuringYear
+        });
+
+        result.includeBankHolidays = includeBankHolidays;
+        renderResult(result);
+        showMessage('Calculation complete.', 'success');
+      } catch (error) {
+        resultPanel.classList.add('hidden');
+        resultPlaceholder.classList.remove('hidden');
+        showMessage(error.message || 'Something went wrong during calculation.', 'error');
+      }
+    }
+
+    startedInYear.addEventListener('change', toggleEmploymentFields);
+    endedInYear.addEventListener('change', toggleEmploymentFields);
+    calculateBtn.addEventListener('click', runCalculation);
+
+    resetBtn.addEventListener('click', () => {
+      el('holidayYearStart').value = '';
+      el('holidayYearEnd').value = '';
+      el('fullEntitlement').value = '';
+      startedInYear.checked = false;
+      endedInYear.checked = false;
+      employmentStartInput.value = '';
+      employmentEndInput.value = '';
+      el('calculationMethod').value = 'calendar-days';
+      el('includeBankHolidays').checked = false;
+      el('unitDays').checked = true;
+
+      clearMessage();
+      toggleEmploymentFields();
+      resultPanel.classList.add('hidden');
+      resultPlaceholder.classList.remove('hidden');
+      breakdownList.innerHTML = '';
+      emailExplainer.value = '';
+      eligiblePeriod.textContent = '-';
+      fullYearDisplay.textContent = '-';
+      calculatedEntitlement.textContent = '-';
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(emailExplainer.value);
+        showMessage('Explainer copied.', 'success');
+      } catch (error) {
+        showMessage('Unable to copy the explainer text on this browser.', 'error');
+      }
+    });
+
+    toggleEmploymentFields();
+    showMessage('App loaded. Enter values and press Calculate entitlement.', 'success');
+  </script>
+</body>
+</html>
